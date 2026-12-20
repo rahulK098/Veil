@@ -100,8 +100,7 @@ be recalled. Veil does not paper over that. `outbound_stream` picks its mode fro
 | `INCREMENTAL` *(explicit opt-in)* | emit early, holding back a 96-char tail | no entity up to the tail margin is ever partially emitted |
 
 Because `policies/default.yaml` blocks SSNs, cards and credentials, it buffers by default; you
-must pass `mode=StreamMode.INCREMENTAL` to trade that guarantee for time-to-first-token. See
-[ADR-0010](docs/adr/0010-streaming-completions.md).
+must pass `mode=StreamMode.INCREMENTAL` to trade that guarantee for time-to-first-token.
 
 ## Evaluation (ship gate)
 
@@ -125,7 +124,8 @@ business documents. Reproduce with `uv run python eval/run.py`.
   the claim is single-digit-to-low-teens milliseconds, not a benchmark.
 - **Demonstrated block:** an outbound completion echoing an SSN is rejected with a
   `BlockedError` naming the rule, and the audit rows show why.
-- **Three Presidio gaps found by the eval and closed** with recognizers in `veil.detect.custom`:
+- **Five detection gaps found by the eval and closed** (three in Presidio, one in detect-secrets,
+  one in spaCy's scoring):
   1. Mastercard 2-series BIN range (2221–2720) missing from Presidio's card regex — recall 0.74 → 1.00.
   2. `UK_NHS` is a bare mod-11 checksum that scores 1.0 on some US phone numbers; it was
      *blocking* requests. Excluded from the default detection set (opt-in for UK health data).
@@ -136,18 +136,17 @@ business documents. Reproduce with `uv run python eval/run.py`.
   5. spaCy emits a **constant** 0.85 for every `PERSON`, making policy thresholds inert for
      the entity that most needs them. Veil grades the score by span structure (≥2 capitalised
      tokens vs. one), cutting clean-document over-redaction at `logs` from 35 % to 16 % with
-     no loss of recall. See [ADR-0012](docs/adr/0012-person-confidence-calibration.md).
+     no loss of recall.
 
 Weakest categories are `PERSON` (spaCy tags capitalised nouns like "Deliverables") and
 `STREET_ADDRESS` recall. `PHONE_NUMBER` previously read 0.76; a leniency sweep showed the
 misses were all **undiallable** numbers from unallocated area codes that the dataset had
-invented — see [ADR-0011](docs/adr/0011-realistic-phone-numbers-in-eval.md) for why that was a
-dataset defect rather than a detector gap, and why catching them would put a false phone
-number in 97 of 100 clean documents.
+invented. That was a dataset defect rather than a detector gap: catching them would put a false
+phone number in 97 of 100 clean documents.
 
 With 16 of 18 entities at 1.00, this corpus is close to saturated — a good *regression*
-harness, not a difficulty benchmark. So there is a second, deliberately hard one
-([ADR-0013](docs/adr/0013-hard-evaluation-set.md)), reported separately:
+harness, not a difficulty benchmark. So there is a second, deliberately hard one, reported
+separately:
 
 | Hard set (42 curated documents) | Result |
 |---|---|
@@ -161,7 +160,8 @@ shipped policy a user sending either gets their request **blocked**. Some of thi
 irreducible — a ledger code can be character-identical to an SSN — which is an argument for
 tuning `block` rules per destination rather than for a cleverer detector.
 
-Easy PII is solved; hard PII is not. Both numbers are published. Full reports in `docs/eval/`.
+Easy PII is solved; hard PII is not. Both numbers are published, and `uv run python eval/run.py`
+regenerates the full reports.
 
 ## Project layout
 
@@ -174,8 +174,7 @@ src/veil/
   evaluation/   dataset builder, span metrics, runner, report
 policies/       default.yaml, eval-baseline.yaml
 eval/           generate.py, run.py  (datasets are generated on demand, not committed)
-tests/          147 tests, 97 % coverage; `-m "not slow"` skips the spaCy-loading ones
-docs/           ADRs 0001–0008, architecture, policy & audit reference, eval reports  (untracked)
+tests/          199 test functions; `-m "not slow"` skips the spaCy-loading ones
 ```
 
 ## Development
@@ -193,13 +192,15 @@ uv run python eval/gate.py    # fail if any metric regressed below eval/threshol
 CI runs exactly these on every push and pull request. The eval job is a real gate: if a change
 drops a per-entity precision/recall below its floor, shrinks the dataset, stops demonstrating a
 block, or starts redacting clean business text, the build fails. Latency is reported but not
-gated — see [ADR-0009](docs/adr/0009-ci-and-regression-gates.md).
+gated.
 
 ## Limitations
 
 - English only; spaCy `en_core_web_lg`. Swap in `en_core_web_trf` via `detection.spacy_model`
   for better NER precision at ~5–10× the latency.
-- Streaming completions are not scrubbed (spans can straddle chunks).
+- In `INCREMENTAL` streaming mode, a `block` cannot recall text already emitted, and only
+  entities up to the 96-character tail margin are guaranteed never to be partially emitted.
+  `BUFFERED` mode, chosen automatically when the policy can block, has neither limit.
 - detect-secrets confidences are assigned per plugin class, not measured.
 
 ## License
