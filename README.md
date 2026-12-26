@@ -102,6 +102,53 @@ be recalled. Veil does not paper over that. `outbound_stream` picks its mode fro
 Because `policies/default.yaml` blocks SSNs, cards and credentials, it buffers by default; you
 must pass `mode=StreamMode.INCREMENTAL` to trade that guarantee for time-to-first-token.
 
+## Use it from an agent (MCP)
+
+Veil also runs as an [MCP](https://modelcontextprotocol.io) server, so any agent that speaks MCP
+can call the scrubber as a tool, with the same policy and audit log as the Python API.
+
+```bash
+uv sync --extra mcp                       # or: pip install 'veil[mcp]'
+export VEIL_HASH_SECRET=...
+uv run veil-mcp --audit-db audit.db       # stdio, for a local agent
+uv run veil-mcp --transport streamable-http --port 8000   # HTTP, served at /mcp
+```
+
+To add it to Claude Code:
+
+```bash
+claude mcp add veil -e VEIL_HASH_SECRET=... -- \
+  uv --directory /path/to/Veil run veil-mcp --audit-db audit.db
+```
+
+| Tool | What it does |
+|---|---|
+| `scrub(text, destination)` | Scrubs text for `model`, `response`, `logs` or `vector_store`, and writes the audit log |
+| `preview(text)` | Shows what every destination would do, without recording anything |
+| `explain(operation_id)` | Reads back one audited call: the outcome and the policy rule behind each finding |
+| `veil://policy` (resource) | The active policy |
+
+A block comes back as an answer, not a tool error, so the agent can tell "refused by policy"
+from "the tool broke". For `scrub("Hi, I'm Maria Gonzalez. My SSN is 536-22-8741.")` the text
+is withheld, and the findings say what was refused and which rule refused it:
+
+```json
+{"destination": "model", "outcome": "blocked", "blocked": true, "text": null,
+ "findings": [
+   {"entity_type": "PERSON", "start": 8, "end": 22, "confidence": 0.85, "action": "allow",
+    "applied": true, "rule": "destinations.model.entities.PERSON",
+    "reason": "The assistant needs the customer's name to help them."},
+   {"entity_type": "US_SSN", "start": 34, "end": 45, "confidence": 0.85, "action": "block",
+    "applied": true, "rule": "entities.US_SSN",
+    "reason": "SSNs must never transit an LLM call or be written anywhere."}],
+ "operation_id": "7ac8785a7c7d4e16b3b21fded337b3ad"}
+```
+
+No tool returns a detected value: findings carry the entity type, offsets into the caller's own
+text and the rule that fired. Any unexpected exception reaches the agent only as a bare "Error
+executing tool", so an exception message that quotes the input never leaves the server. One call
+accepts up to 100,000 characters.
+
 ## Evaluation (ship gate)
 
 160 labelled synthetic examples (302 spans, Faker-generated, never real data) and 100 clean
@@ -172,9 +219,10 @@ src/veil/
   middleware/   Guard, @redacted_call, call adapters, VeilLogFilter
   audit/        OperationRecord/DetectionRecord, SQLite + memory sinks
   evaluation/   dataset builder, span metrics, runner, report
+  mcp_server.py the MCP server (veil-mcp)
 policies/       default.yaml, eval-baseline.yaml
 eval/           generate.py, run.py  (datasets are generated on demand, not committed)
-tests/          199 test functions; `-m "not slow"` skips the spaCy-loading ones
+tests/          213 test functions; `-m "not slow"` skips the spaCy-loading ones
 ```
 
 ## Development

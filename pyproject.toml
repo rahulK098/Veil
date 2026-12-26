@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Policy-driven PII/secrets scrubber for LLM inputs, outputs, and logs"
 readme = "README.md"
 authors = [
-    { name = "rahul kumar", email = "rahul.k@smarter.codes" }
+    { name = "Rahul Kumar", email = "rk406424@gmail.com" }
 ]
 requires-python = ">=3.12"
 license = "MIT"
@@ -18,12 +18,18 @@ dependencies = [
     "pydantic>=2.6",
 ]
 
+[project.scripts]
+veil-mcp = "veil.mcp_server:main"
+
 [project.optional-dependencies]
 # Everything needed to run the eval harness (eval/run.py) without the full dev toolchain.
 # The spaCy model is not listed here: a direct-URL requirement cannot be published to PyPI,
 # so library users install it with `python -m spacy download en_core_web_lg`.
 eval = [
     "faker>=24.0",
+]
+mcp = [
+    "mcp>=2.4",
 ]
 
 [dependency-groups]
@@ -38,6 +44,7 @@ dev = [
     "types-pyyaml",
     "faker>=24.0",
     "en-core-web-lg",
+    "mcp>=2.4",
 ]
 
 [tool.uv.sources]
