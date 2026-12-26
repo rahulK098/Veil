@@ -18,9 +18,10 @@ import time
 from collections.abc import AsyncIterable, AsyncIterator, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import NamedTuple
 
 from veil.audit.recorder import AuditRecorder
-from veil.audit.schema import Outcome
+from veil.audit.schema import OperationRecord, Outcome
 from veil.audit.sink import AuditSink, MemoryAuditSink, SQLiteAuditSink
 from veil.detect.engine import DetectionEngine
 from veil.middleware.errors import BlockedError
@@ -37,6 +38,13 @@ from veil.policy.resolve import can_block
 from veil.policy.schema import Destination, Policy
 
 _STORAGE_DESTINATIONS = frozenset({Destination.LOGS, Destination.VECTOR_STORE})
+
+
+class Checked(NamedTuple):
+    """What ``Guard.check`` decided, and the audit operation that records it."""
+
+    result: ScrubResult
+    operation: OperationRecord
 
 
 class Guard:
@@ -118,22 +126,35 @@ class Guard:
                 f"for_storage expects a storage destination, got {destination.value!r}; "
                 "use inbound()/outbound() for model/response"
             )
-        result, latency = self._scan(text, destination)
-        if result.blocked:
-            self._audit.record(
-                text, result, outcome=Outcome.DROPPED, latency_ms=latency, request_id=request_id
-            )
-            return None
-        self._audit.record(
-            text, result, outcome=_outcome(result), latency_ms=latency, request_id=request_id
-        )
-        return result.text
+        result, _ = self.check(text, destination, request_id=request_id)
+        return None if result.blocked else result.text
 
     def for_logs(self, text: str, *, request_id: str | None = None) -> str | None:
         return self.for_storage(text, Destination.LOGS, request_id=request_id)
 
     def for_vector_store(self, text: str, *, request_id: str | None = None) -> str | None:
         return self.for_storage(text, Destination.VECTOR_STORE, request_id=request_id)
+
+    def check(
+        self, text: str, destination: Destination, *, request_id: str | None = None
+    ) -> Checked:
+        """Scrub and audit text for any destination, without raising.
+
+        The surfaces above are built on this. A block is audited as ``blocked`` at
+        ``model``/``response`` and ``dropped`` at a storage destination; the caller decides
+        what it means (``inbound`` raises, ``for_storage`` skips the write, the MCP server
+        returns it to the agent). When ``result.blocked`` is true, ``result.text`` is the
+        original text and must not be forwarded.
+        """
+        result, latency = self._scan(text, destination)
+        if result.blocked:
+            outcome = Outcome.DROPPED if destination in _STORAGE_DESTINATIONS else Outcome.BLOCKED
+        else:
+            outcome = _outcome(result)
+        operation = self._audit.record(
+            text, result, outcome=outcome, latency_ms=latency, request_id=request_id
+        )
+        return Checked(result, operation)
 
     def scan(self, text: str, destination: Destination) -> ScrubResult:
         """Evaluate without auditing or raising. For evals and dry runs only."""
@@ -269,15 +290,9 @@ class Guard:
         return BlockedError(blocked.result, operation)
 
     def _raise_if_blocked(self, text: str, destination: Destination, request_id: str | None) -> str:
-        result, latency = self._scan(text, destination)
+        result, operation = self.check(text, destination, request_id=request_id)
         if result.blocked:
-            operation = self._audit.record(
-                text, result, outcome=Outcome.BLOCKED, latency_ms=latency, request_id=request_id
-            )
             raise BlockedError(result, operation)
-        self._audit.record(
-            text, result, outcome=_outcome(result), latency_ms=latency, request_id=request_id
-        )
         return result.text
 
 

@@ -123,6 +123,14 @@ class SQLiteAuditSink:
 
     # --- query helpers used by the CLI / tests -----------------------------------------------
 
+    def operation(self, operation_id: str) -> OperationRecord | None:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM operations WHERE operation_id = ?", (operation_id,)
+            )
+            row = rows.fetchone()
+            return None if row is None else OperationRecord.model_validate(_dict(rows, row))
+
     def operations_for_request(self, request_id: str) -> list[OperationRecord]:
         rows = self._conn.execute(
             "SELECT * FROM operations WHERE request_id = ? ORDER BY timestamp", (request_id,)
@@ -130,11 +138,12 @@ class SQLiteAuditSink:
         return [OperationRecord.model_validate(_dict(rows, r)) for r in rows.fetchall()]
 
     def detections_for_operation(self, operation_id: str) -> list[DetectionRecord]:
-        rows = self._conn.execute(
-            'SELECT * FROM detections WHERE operation_id = ? ORDER BY start, "end"',
-            (operation_id,),
-        )
-        return [DetectionRecord.model_validate(_dict(rows, r)) for r in rows.fetchall()]
+        with self._lock:
+            rows = self._conn.execute(
+                'SELECT * FROM detections WHERE operation_id = ? ORDER BY start, "end"',
+                (operation_id,),
+            )
+            return [DetectionRecord.model_validate(_dict(rows, r)) for r in rows.fetchall()]
 
     def explain(self, entity_type: str, applied: bool | None = None) -> list[DetectionRecord]:
         """All detection records for one entity type, newest first — the reviewer's query."""
