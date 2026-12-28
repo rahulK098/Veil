@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veil demo: what each destination is allowed to see</title>
+<meta name="description" content="Paste text and see what Veil lets through to a model, a response, your logs and your vector store, with the policy rule behind every decision.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23163a5f'/%3E%3Cpath d='M8 10l8 13 8-13' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="/"><span class="mark" aria-hidden="true">V</span>Veil</a>
+    <nav><a href="https://github.com/rahulK098/Veil" rel="noopener">Code on GitHub</a></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="intro">
+    <h1>One text, four destinations, four different answers.</h1>
+    <p>Veil sits in front of every LLM call and every log write. One YAML policy decides what the model, the response, your logs and your vector store may each see. Paste something below to watch it decide.</p>
+    <p class="note" role="note"><b>Use made-up data.</b> Each request is a dry run: nothing you type is stored, audited or logged, and this page loads nothing from any other site.</p>
+  </section>
+
+  <section class="input" aria-labelledby="input-h">
+    <h2 id="input-h" class="sr-only">Text to check</h2>
+    <div class="samples" role="group" aria-label="Sample texts">
+      <span>Try:</span>
+      <button type="button" class="chip" data-sample="support">Support message</button>
+      <button type="button" class="chip" data-sample="address">Shipping address</button>
+      <button type="button" class="chip" data-sample="log">Log line</button>
+      <button type="button" class="chip" data-sample="ssn">An SSN</button>
+      <button type="button" class="chip" data-sample="key">An AWS key</button>
+      <button type="button" class="chip" data-sample="clean">Ordinary text</button>
+    </div>
+    <label for="text" class="sr-only">Text</label>
+    <textarea id="text" rows="5" maxlength="5000" spellcheck="false" placeholder="Paste text, or pick a sample above"></textarea>
+    <div class="actions">
+      <button type="button" id="run" class="primary">Check it</button>
+      <span class="hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
+      <span id="count" class="count" aria-live="polite">0 / 5,000</span>
+    </div>
+  </section>
+
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+
+  <section id="results" class="results" aria-label="What each destination receives" hidden></section>
+
+  <section class="how">
+    <h2>How to read this</h2>
+    <dl>
+      <div><dt><span class="badge passed">Passed</span></dt><dd>Nothing needed changing.</dd></div>
+      <div><dt><span class="badge scrubbed">Scrubbed</span></dt><dd>Some spans were redacted, masked or replaced with a keyed hash, so the same person still correlates across log lines.</dd></div>
+      <div><dt><span class="badge blocked">Blocked</span></dt><dd>The call is refused. In code, <code>guard.inbound()</code> raises with the rule that fired.</dd></div>
+      <div><dt><span class="badge dropped">Dropped</span></dt><dd>The log or vector-store write is skipped instead, because a log line must never take down a request.</dd></div>
+    </dl>
+    <p>A finding marked <em>below threshold</em> was detected, but with less confidence than its rule requires, so it was left alone. It still appears in the audit log. <a href="/api/policy" rel="noopener">See the policy this page applies</a>.</p>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p>Detection by <a href="https://github.com/microsoft/presidio" rel="noopener">Microsoft Presidio</a>, spaCy and <a href="https://github.com/Yelp/detect-secrets" rel="noopener">detect-secrets</a>. Policy, middleware and audit log by Veil. English only.</p>
+</footer>
+
+<template id="card-tpl">
+  <article class="card">
+    <header><h3></h3><span class="badge"></span></header>
+    <p class="purpose"></p>
+    <pre class="out"></pre>
+    <details class="findings"><summary></summary><ul></ul></details>
+  </article>
+</template>
+</body>
+</html>

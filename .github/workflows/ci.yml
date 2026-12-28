@@ -35,13 +35,13 @@ jobs:
         run: uv sync --all-groups --locked
 
       - name: Lint
-        run: uv run ruff check src tests eval
+        run: uv run ruff check src tests eval demo
 
       - name: Format
-        run: uv run ruff format --check src tests eval
+        run: uv run ruff format --check src tests eval demo
 
       - name: Types
-        run: uv run mypy src
+        run: uv run mypy src demo
 
       - name: Tests
         run: uv run pytest --cov=veil --cov-report=term-missing --cov-report=xml

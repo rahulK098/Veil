@@ -102,6 +102,21 @@ be recalled. Veil does not paper over that. `outbound_stream` picks its mode fro
 Because `policies/default.yaml` blocks SSNs, cards and credentials, it buffers by default; you
 must pass `mode=StreamMode.INCREMENTAL` to trade that guarantee for time-to-first-token.
 
+## Demo
+
+A small web page shows one text going to all four destinations, with the rule behind every
+decision. Each request is a dry run, so nothing is audited or stored, and the page loads
+nothing from any other site.
+
+```bash
+uv run --extra demo uvicorn --factory demo.app:create_default_app --port 7860
+# or, as the hosted version runs it:
+docker build -f demo/Dockerfile -t veil-demo . && docker run --rm -p 7860:7860 veil-demo
+```
+
+Then open http://localhost:7860, or link to one example with `#ssn`, `#log` or `#key`.
+Requests are capped at 5,000 characters and 30 a minute per visitor.
+
 ## Use it from an agent (MCP)
 
 Veil also runs as an [MCP](https://modelcontextprotocol.io) server, so any agent that speaks MCP
@@ -220,6 +235,8 @@ src/veil/
   audit/        OperationRecord/DetectionRecord, SQLite + memory sinks
   evaluation/   dataset builder, span metrics, runner, report
   mcp_server.py the MCP server (veil-mcp)
+  outcomes.py   the results the MCP server and the demo hand over
+demo/           the hosted demo: FastAPI app, static page, Dockerfile
 policies/       default.yaml, eval-baseline.yaml
 eval/           generate.py, run.py  (datasets are generated on demand, not committed)
 tests/          213 test functions; `-m "not slow"` skips the spaCy-loading ones
@@ -229,8 +246,8 @@ tests/          213 test functions; `-m "not slow"` skips the spaCy-loading ones
 
 ```bash
 uv sync --all-groups          # installs the spaCy model too (locked dev dependency)
-uv run ruff check src tests eval && uv run ruff format --check src tests eval
-uv run mypy src               # --strict
+uv run ruff check src tests eval demo && uv run ruff format --check src tests eval demo
+uv run mypy src demo          # --strict
 uv run pytest --cov=veil      # 80 % coverage floor enforced
 
 uv run python eval/run.py     # regenerate the evaluation reports

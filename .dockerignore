@@ -1,0 +1,18 @@
+# Only src/, policies/, demo/ and the project files are copied; this keeps everything else,
+# including the local-only docs/ and .claude/, out of the build context entirely.
+.git
+.github
+.venv
+.claude
+docs
+eval
+tests
+*.db
+.coverage
+coverage.xml
+.mypy_cache
+.pytest_cache
+.ruff_cache
+**/__pycache__
+plan.md
+important_notes.md
