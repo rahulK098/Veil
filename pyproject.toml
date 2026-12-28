@@ -31,6 +31,10 @@ eval = [
 mcp = [
     "mcp>=2.4",
 ]
+demo = [
+    "fastapi>=0.120",
+    "uvicorn>=0.38",
+]
 
 [dependency-groups]
 # Dependency groups are local-only (PEP 735) and never appear in published metadata, so the
@@ -45,6 +49,8 @@ dev = [
     "faker>=24.0",
     "en-core-web-lg",
     "mcp>=2.4",
+    "fastapi>=0.120",
+    "httpx>=0.28",
 ]
 
 [tool.uv.sources]

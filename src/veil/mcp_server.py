@@ -42,7 +42,8 @@ from veil import __version__
 from veil.audit.schema import DetectionRecord, OperationRecord, Outcome
 from veil.audit.sink import AuditSink, MemoryAuditSink, SQLiteAuditSink
 from veil.middleware.guard import Guard
-from veil.policy.engine import Decision, ScrubResult
+from veil.outcomes import Preview, ScrubOutcome, to_outcome
+from veil.outcomes import preview as preview_all
 from veil.policy.schema import Action, Destination
 
 logger = logging.getLogger(__name__)
@@ -59,36 +60,6 @@ Call `preview` to see what each destination would do without recording anything,
 with an `operation_id` to see which policy rule decided each finding."""
 
 DestinationName = Literal["model", "response", "logs", "vector_store"]
-
-
-class Finding(BaseModel):
-    """One detection and what policy did with it. Never carries the detected value."""
-
-    entity_type: str
-    start: int = Field(description="Offset of the span in the text you sent")
-    end: int
-    confidence: float
-    action: Action
-    applied: bool = Field(description="False when confidence was below the rule's threshold")
-    rule: str = Field(description="Policy path that chose the action, e.g. entities.US_SSN")
-    reason: str | None = None
-
-
-class ScrubOutcome(BaseModel):
-    destination: Destination
-    outcome: Outcome
-    blocked: bool
-    text: str | None = Field(
-        description="The scrubbed text to use instead of the original; null when blocked"
-    )
-    findings: list[Finding]
-    operation_id: str | None = Field(
-        default=None, description="Audit operation to pass to `explain`; null for a preview"
-    )
-
-
-class Preview(BaseModel):
-    destinations: list[ScrubOutcome]
 
 
 class AuditedFinding(BaseModel):
@@ -132,7 +103,7 @@ def create_server(guard: Guard) -> MCPServer:
         """
         _check_length(text)
         result, operation = guard.check(text, Destination(destination), request_id=request_id)
-        return _outcome(result, operation.outcome, operation.operation_id)
+        return to_outcome(result, operation.outcome, operation.operation_id)
 
     @server.tool(
         title="Preview every destination",
@@ -141,7 +112,7 @@ def create_server(guard: Guard) -> MCPServer:
     def preview(text: str) -> Preview:
         """Show what each destination would do with this text. Nothing is recorded."""
         _check_length(text)
-        return Preview(destinations=[_preview(guard, text, dest) for dest in Destination])
+        return preview_all(guard, text)
 
     @server.tool(
         title="Explain an audited operation",
@@ -166,44 +137,6 @@ def create_server(guard: Guard) -> MCPServer:
 def _check_length(text: str) -> None:
     if len(text) > MAX_TEXT_CHARS:
         raise ToolError(f"text is {len(text):,} characters; the limit is {MAX_TEXT_CHARS:,}")
-
-
-def _finding(decision: Decision) -> Finding:
-    det = decision.detection
-    return Finding(
-        entity_type=det.entity_type,
-        start=det.start,
-        end=det.end,
-        confidence=round(det.confidence, 3),
-        action=decision.action,
-        applied=decision.applied,
-        rule=decision.rule.action_rule,
-        reason=decision.rule.reason,
-    )
-
-
-def _outcome(result: ScrubResult, outcome: Outcome, operation_id: str | None) -> ScrubOutcome:
-    return ScrubOutcome(
-        destination=result.destination,
-        outcome=outcome,
-        blocked=result.blocked,
-        # A blocked result carries the original text; it must never leave the server.
-        text=None if result.blocked else result.text,
-        findings=[_finding(d) for d in result.decisions],
-        operation_id=operation_id,
-    )
-
-
-def _preview(guard: Guard, text: str, destination: Destination) -> ScrubOutcome:
-    result = guard.scan(text, destination)
-    if result.blocked:
-        storage = destination in (Destination.LOGS, Destination.VECTOR_STORE)
-        outcome = Outcome.DROPPED if storage else Outcome.BLOCKED
-    elif any(d.replacement is not None for d in result.applied_decisions):
-        outcome = Outcome.SCRUBBED
-    else:
-        outcome = Outcome.PASSED
-    return _outcome(result, outcome, None)
 
 
 def _explain(sink: AuditSink, operation_id: str) -> Explanation:

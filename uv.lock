@@ -647,6 +647,25 @@ wheels = [
 ]
 
 [[package]]
+name = "fastapi"
+version = "0.168.5"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "annotated-doc" },
+    { name = "anyio" },
+    { name = "opentelemetry-api" },
+    { name = "pydantic", version = "2.13.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.15'" },
+    { name = "pydantic", version = "2.14.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.15'" },
+    { name = "starlette" },
+    { name = "typing-extensions" },
+    { name = "typing-inspection" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/af/d7/01905eb5767d515e69ba920cb0d498ec5d7d496840b16a6a9619caa042a2/fastapi-0.168.5.tar.gz", hash = "sha256:7d3b4f4377ac398b9e5ccb4bce7aa51f59151b871c6589cb09d5f6ec13e49706", size = 574327, upload-time = "2026-12-25T15:27:15.002Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/53/a8/a3e5c64bf73a47ed5dcaebffa8f870e141cb764cc77315a99f88cf3e2962/fastapi-0.168.5-py3-none-any.whl", hash = "sha256:2abdef5085a70245d5e87ba742ef791abf14417879a9cd4471192712b967df64", size = 167103, upload-time = "2026-12-25T15:27:13.228Z" },
+]
+
+[[package]]
 name = "filelock"
 version = "4.0.1"
 source = { registry = "https://pypi.org/simple" }
@@ -2313,6 +2332,10 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+demo = [
+    { name = "fastapi" },
+    { name = "uvicorn" },
+]
 eval = [
     { name = "faker" },
 ]
@@ -2324,6 +2347,8 @@ mcp = [
 dev = [
     { name = "en-core-web-lg" },
     { name = "faker" },
+    { name = "fastapi" },
+    { name = "httpx" },
     { name = "mcp" },
     { name = "mypy" },
     { name = "pytest" },
@@ -2336,19 +2361,23 @@ dev = [
 requires-dist = [
     { name = "detect-secrets", specifier = ">=1.5" },
     { name = "faker", marker = "extra == 'eval'", specifier = ">=24.0" },
+    { name = "fastapi", marker = "extra == 'demo'", specifier = ">=0.120" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.4" },
     { name = "presidio-analyzer", specifier = ">=2.2" },
     { name = "presidio-anonymizer", specifier = ">=2.2" },
     { name = "pydantic", specifier = ">=2.6" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "spacy", specifier = ">=3.7" },
+    { name = "uvicorn", marker = "extra == 'demo'", specifier = ">=0.38" },
 ]
-provides-extras = ["eval", "mcp"]
+provides-extras = ["eval", "mcp", "demo"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "en-core-web-lg", url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_lg-3.8.0/en_core_web_lg-3.8.0-py3-none-any.whl" },
     { name = "faker", specifier = ">=24.0" },
+    { name = "fastapi", specifier = ">=0.120" },
+    { name = "httpx", specifier = ">=0.28" },
     { name = "mcp", specifier = ">=2.4" },
     { name = "mypy", specifier = ">=1.10" },
     { name = "pytest", specifier = ">=8.0" },
