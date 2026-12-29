@@ -26,6 +26,15 @@ Veil does **not** reinvent detection. It wraps [Microsoft Presidio](https://gith
 and adds the parts those tools don't provide: the policy engine, bidirectional middleware,
 audit log, and an evaluation harness that proves the numbers.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/demo-dark.png">
+    <img src="assets/demo-light.png" alt="The Veil demo page: one support message containing a name, email and phone number, shown as it reaches the model (phone masked), the response (email and phone masked), the logs (name and email replaced with keyed hashes, phone redacted) and the vector store (all three redacted)." width="900">
+  </picture>
+  <br>
+  <sub>One message, four destinations, four different answers. Run it yourself: see <a href="#demo">Demo</a>.</sub>
+</p>
+
 ## Quick start
 
 ```bash
